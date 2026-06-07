@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>运势占卜 - 每日运势、塔罗牌、签文、解梦</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+<body>
+    <div id="app">
+        <div class="app-container">
+            <header class="app-header">
+                <h1 class="app-title">✨ 运势占卜 ✨</h1>
+                <p class="app-subtitle">探索你的每日运势</p>
+            </header>
+
+            <nav class="nav-tabs">
+                <button v-for="tab in tabs" :key="tab.id" 
+                        :class="['nav-tab', { active: currentTab === tab.id }]"
+                        @click="currentTab = tab.id">
+                    <span class="tab-icon">{{ tab.icon }}</span>
+                    <span class="tab-name">{{ tab.name }}</span>
+                </button>
+            </nav>
+
+            <main class="main-content">
+                <div v-if="currentTab === 'daily'" class="tab-content">
+                    <div class="section-card">
+                        <h2 class="section-title">🌟 每日运势</h2>
+                        
+                        <div class="zodiac-selector">
+                            <label>选择星座：</label>
+                            <div class="zodiac-grid">
+                                <button v-for="sign in zodiacSigns" :key="sign.name"
+                                        :class="['zodiac-btn', { active: selectedZodiac === sign.name }]"
+                                        @click="selectedZodiac = sign.name">
+                                    <span class="zodiac-icon">{{ sign.icon }}</span>
+                                    <span class="zodiac-name">{{ sign.name }}</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button class="primary-btn" @click="getDailyFortune" :disabled="loading">
+                            {{ loading ? '占卜中...' : '查看今日运势' }}
+                        </button>
+
+                        <div v-if="dailyFortune" class="fortune-result">
+                            <div class="fortune-header">
+                                <div class="fortune-date">{{ dailyFortune.date }}</div>
+                                <div class="fortune-zodiac">
+                                    <span class="big-icon">{{ dailyFortune.zodiac_icon }}</span>
+                                    {{ dailyFortune.zodiac }}
+                                </div>
+                            </div>
+
+                            <div class="fortune-item overall">
+                                <div class="fortune-label">综合运势</div>
+                                <div class="stars">{{ dailyFortune.overall.stars }}</div>
+                            </div>
+
+                            <div class="fortune-grid">
+                                <div class="fortune-item">
+                                    <div class="fortune-label">💕 爱情</div>
+                                    <div class="stars">{{ dailyFortune.love.stars }}</div>
+                                </div>
+                                <div class="fortune-item">
+                                    <div class="fortune-label">💼 事业</div>
+                                    <div class="stars">{{ dailyFortune.career.stars }}</div>
+                                </div>
+                                <div class="fortune-item">
+                                    <div class="fortune-label">💰 财运</div>
+                                    <div class="stars">{{ dailyFortune.wealth.stars }}</div>
+                                </div>
+                                <div class="fortune-item">
+                                    <div class="fortune-label">🏥 健康</div>
+                                    <div class="stars">{{ dailyFortune.health.stars }}</div>
+                                </div>
+                            </div>
+
+                            <div class="lucky-info">
+                                <div class="lucky-item">
+                                    <span class="lucky-label">幸运数字：</span>
+                                    <span class="lucky-value">{{ dailyFortune.lucky_numbers.join(', ') }}</span>
+                                </div>
+                                <div class="lucky-item">
+                                    <span class="lucky-label">幸运颜色：</span>
+                                    <span class="lucky-value">{{ dailyFortune.lucky_color }}</span>
+                                </div>
+                                <div class="lucky-item">
+                                    <span class="lucky-label">幸运方位：</span>
+                                    <span class="lucky-value">{{ dailyFortune.lucky_direction }}</span>
+                                </div>
+                                <div class="lucky-item">
+                                    <span class="lucky-label">幸运时间：</span>
+                                    <span class="lucky-value">{{ dailyFortune.lucky_time }}</span>
+                                </div>
+                            </div>
+
+                            <div class="fortune-tip">
+                                <div class="tip-title">💡 运势贴士</div>
+                                <p>{{ dailyFortune.tip }}</p>
+                            </div>
+
+                            <div class="animal-fortune">
+                                <div class="animal-title">🐉 生肖{{ dailyFortune.animal }}运势</div>
+                                <p>{{ dailyFortune.animal_fortune }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="currentTab === 'tarot'" class="tab-content">
+                    <div class="section-card">
+                        <h2 class="section-title">🎴 塔罗占卜</h2>
+                        
+                        <div class="tarot-options">
+                            <button :class="['option-btn', { active: tarotSpread === 'single' }]"
+                                    @click="tarotSpread = 'single'; tarotResult = null">
+                                单张牌（今日运势）
+                            </button>
+                            <button :class="['option-btn', { active: tarotSpread === 'three' }]"
+                                    @click="tarotSpread = 'three'; tarotResult = null">
+                                三张牌（过去-现在-未来）
+                            </button>
+                        </div>
+
+                        <div class="tarot-actions">
+                            <button class="primary-btn" @click="shuffleCards" :disabled="shuffling">
+                                {{ shuffling ? '洗牌中...' : '🌀 洗牌' }}
+                            </button>
+                            <button class="primary-btn" @click="drawTarot" :disabled="shuffling || tarotResult">
+                                🎴 抽牌
+                            </button>
+                        </div>
+
+                        <div v-if="shuffling" class="shuffling-animation">
+                            <div class="card-stack">
+                                <div v-for="n in 5" :key="n" class="floating-card" :style="{ animationDelay: n * 0.2 + 's' }">
+                                    🎴
+                                </div>
+                            </div>
+                            <p>洗牌中，请静心冥想...</p>
+                        </div>
+
+                        <div v-if="tarotResult" class="tarot-result">
+                            <div class="tarot-cards">
+                                <div v-for="(card, index) in tarotResult" :key="index" class="tarot-card" :class="{ reversed: card.reversed }">
+                                    <div class="card-inner">
+                                        <div class="card-position">{{ card.position }}</div>
+                                        <div class="card-name">{{ card.name }}</div>
+                                        <div class="card-reverse">{{ card.reversed ? '逆位' : '正位' }}</div>
+                                        <div class="card-meaning">{{ card.meaning }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <button class="secondary-btn" @click="tarotResult = null">重新抽牌</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="currentTab === 'fortune'" class="tab-content">
+                    <div class="section-card">
+                        <h2 class="section-title">🎋 求签问卜</h2>
+                        
+                        <div class="fortune-stick-container">
+                            <div :class="['stick-container', { shaking: stickShaking }]">
+                                <div class="stick-body">
+                                    <div class="stick-top"></div>
+                                    <div class="stick-content">
+                                        <span v-if="!stickResult">🎋</span>
+                                        <span v-else-if="stickResult.level.includes('上上')">✨</span>
+                                        <span v-else-if="stickResult.level.includes('上')">🌟</span>
+                                        <span v-else-if="stickResult.level.includes('中')">📜</span>
+                                        <span v-else>🍂</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button class="primary-btn" @click="shakeStick" :disabled="stickShaking">
+                                {{ stickShaking ? '摇签中...' : '🎐 摇签' }}
+                            </button>
+                        </div>
+
+                        <div v-if="stickResult" class="stick-result">
+                            <div :class="['stick-level', getStickLevelClass(stickResult.level)]">
+                                {{ stickResult.level }}
+                            </div>
+                            <div class="stick-poem">
+                                <pre>{{ stickResult.poem }}</pre>
+                            </div>
+                            <div class="stick-interpretation">
+                                <h4>📖 解签</h4>
+                                <p>{{ stickResult.interpretation }}</p>
+                            </div>
+                            <div class="stick-advice">
+                                <h4>💡 建议</h4>
+                                <p>{{ stickResult.advice }}</p>
+                            </div>
+                            <div class="stick-actions">
+                                <button class="secondary-btn" @click="stickResult = null">再求一签</button>
+                                <button class="secondary-btn" @click="shareStick">分享</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="currentTab === 'dream'" class="tab-content">
+                    <div class="section-card">
+                        <h2 class="section-title">🌙 解梦查询</h2>
+                        
+                        <div class="dream-search">
+                            <input type="text" v-model="dreamKeyword" placeholder="输入梦境关键词，如：水、蛇、飞..."
+                                   @keyup.enter="searchDream">
+                            <button class="primary-btn" @click="searchDream">🔍 解梦</button>
+                        </div>
+
+                        <div class="common-dreams">
+                            <h4>常见梦境</h4>
+                            <div class="dream-tags">
+                                <button v-for="dream in commonDreams.slice(0, 10)" :key="dream.keyword"
+                                        class="dream-tag" @click="dreamKeyword = dream.keyword; searchDream()">
+                                    梦见{{ dream.keyword }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div v-if="dreamResults.length > 0" class="dream-results">
+                            <div v-for="(result, index) in dreamResults" :key="index" class="dream-result-item">
+                                <div class="dream-keyword">梦见 {{ result.keyword }}</div>
+                                <div class="dream-category">分类：{{ result.category }}</div>
+                                <div class="dream-meaning">{{ result.meaning }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="currentTab === 'wuxing'" class="tab-content">
+                    <div class="section-card">
+                        <h2 class="section-title">☯️ 今日五行</h2>
+                        
+                        <div class="wuxing-selector">
+                            <label>选择日期：</label>
+                            <input type="date" v-model="wuxingDate" @change="getFiveElements">
+                        </div>
+
+                        <button class="primary-btn" @click="getFiveElements">查询五行</button>
+
+                        <div v-if="wuxingResult" class="wuxing-result">
+                            <div class="wuxing-main">
+                                <div class="wuxing-element">{{ wuxingResult.day_element }}</div>
+                                <div class="wuxing-desc">{{ wuxingResult.element_desc }}</div>
+                            </div>
+
+                            <div class="wuxing-colors">
+                                <div class="color-section lucky">
+                                    <h4>🎨 吉利色</h4>
+                                    <div class="color-list">
+                                        <span v-for="color in wuxingResult.lucky_colors" :key="color" class="color-chip">
+                                            {{ color }}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="color-section avoid">
+                                    <h4>🚫 禁忌色</h4>
+                                    <div class="color-list">
+                                        <span v-for="color in wuxingResult.avoid_colors" :key="color" class="color-chip">
+                                            {{ color }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="clothing-advice">
+                                <h4>👕 穿衣建议</h4>
+                                <p>{{ wuxingResult.clothing_advice }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="currentTab === 'history'" class="tab-content">
+                    <div class="section-card">
+                        <h2 class="section-title">📋 历史记录</h2>
+                        
+                        <div class="history-filter">
+                            <button :class="['filter-btn', { active: historyFilter === '' }]"
+                                    @click="historyFilter = ''; loadHistory()">
+                                全部
+                            </button>
+                            <button :class="['filter-btn', { active: historyFilter === 'daily_fortune' }]"
+                                    @click="historyFilter = 'daily_fortune'; loadHistory()">
+                                每日运势
+                            </button>
+                            <button :class="['filter-btn', { active: historyFilter === 'tarot' }]"
+                                    @click="historyFilter = 'tarot'; loadHistory()">
+                                塔罗占卜
+                            </button>
+                            <button :class="['filter-btn', { active: historyFilter === 'fortune_stick' }]"
+                                    @click="historyFilter = 'fortune_stick'; loadHistory()">
+                                签文
+                            </button>
+                        </div>
+
+                        <div v-if="historyList.length === 0" class="empty-state">
+                            暂无历史记录
+                        </div>
+
+                        <div v-else class="history-list">
+                            <div v-for="item in historyList" :key="item.id" class="history-item">
+                                <div class="history-header">
+                                    <span class="history-type">{{ getHistoryTypeName(item.type) }}</span>
+                                    <span class="history-time">{{ item.created_at }}</span>
+                                    <button class="delete-btn" @click="deleteHistory(item.id)">✕</button>
+                                </div>
+                                <div class="history-content">
+                                    <template v-if="item.type === 'daily_fortune'">
+                                        <div>{{ item.data.zodiac }} - 综合: {{ item.data.overall.stars }}</div>
+                                    </template>
+                                    <template v-else-if="item.type === 'tarot'">
+                                        <div>{{ item.data.spread_type === 'three' ? '三张牌' : '单张牌' }}</div>
+                                        <div v-for="(card, idx) in item.data.cards" :key="idx" class="mini-card">
+                                            {{ card.name }} ({{ card.reversed ? '逆' : '正' }})
+                                        </div>
+                                    </template>
+                                    <template v-else-if="item.type === 'fortune_stick'">
+                                        <div>{{ item.data.level }}</div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button v-if="historyList.length > 0" class="danger-btn" @click="clearAllHistory">
+                            清空所有记录
+                        </button>
+                    </div>
+                </div>
+            </main>
+
+            <footer class="app-footer">
+                <p>娱乐仅供参考，请勿迷信 ✨</p>
+            </footer>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
